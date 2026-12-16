@@ -80,14 +80,13 @@
     const filters=get(vod,'playlistFiltering');
     const attrs=get(vod,'playbackAttributesConfig');
     const min=get(filters,'minHeight');
-    if (min!==undefined && (!Number.isFinite(min) || min>2160)) throw Error('min');
+    if (min!==undefined && (!Number.isFinite(min) || min>1080)) throw Error('min');
     const blocked=get(filters,'blockVideoFormats');
     // Keep this build SDR only.
     const formats = new Set(blocked===undefined ? [] : list(blocked));
-    formats.delete('HEVC_SDR');
     for(const f of ['HEVC_HDR10','HEVC_HDR10_PLUS','HEVC_DOLBY_VISION_5','HEVC_DOLBY_VISION_8','HEVC_DOLBY_VISION_20']) formats.add(f);
-    const playlistFiltering=put(filters,{maxHeight:2160,blockVideoFormats:[...formats]});
-    const resolution=put(get(attrs,'resolution'),{max:['3840x2160']});
+    const playlistFiltering=put(filters,{maxHeight:1080,blockVideoFormats:[...formats]});
+    const resolution=put(get(attrs,'resolution'),{max:['1920x1080']});
     const playbackAttributesConfig=put(attrs,{resolution});
     // Chrome can pass hardware checks while the actual Disney+ player stalls with a forced key system.
     const updated=put(hive,{session:put(session,{vod:put(vod,{playlistFiltering,playbackAttributesConfig})})});
@@ -113,7 +112,7 @@
       attempted=true;
       info.sdk=version;
       info.preference=true;
-      info.stage='Requested up to 2160p SDR';
+      info.stage='Requested up to 1080p SDR';
       try {
         const result=Reflect.apply(create,this,[next,...args.slice(1)]);
         if (result instanceof Promise) result.catch(()=>original('Player rejected the trial. Reload normally.'));
@@ -145,10 +144,10 @@
           if (!levels.includes('HD') || !levels.every(x=>['SD','HD','FHD','UHD'].includes(x)) ||
               new Set(levels).size!==levels.length) throw Error('selection');
           info.choices=levels.join(', ');
-          // Only add the locally tested UHD size to this session's adaptive choices.
+          // Only add the locally tested FHD size to this session's adaptive choices.
           // Never replace browser capability APIs or change any protection attributes.
-          if (!levels.includes('UHD')) {
-            const mediaCapabilities=put(caps,{videoResolutions:[...new Set([...levels,'FHD','UHD'])]});
+          if (!levels.includes('FHD')) {
+            const mediaCapabilities=put(caps,{videoResolutions:[...new Set([...levels,'FHD'])]});
             args=[put(opts,{mediaCapabilities}),...args.slice(1)];
           }
           info.selection=true;
@@ -198,9 +197,9 @@
       info.frames++;
       info.current=w+' × '+h;
       if (w>peakWidth) {peakWidth=w;info.peak=info.current;}
-      const uhd=w>=3840 && h>=1500;
-      if (!uhd || prev===null || !(t>prev && t-prev<1)) highSince=null;
-      if (uhd && highSince===null) highSince=t;
+      const fullHD=w>=1920 && h>=1080;
+      if (!fullHD || prev===null || !(t>prev && t-prev<1)) highSince=null;
+      if (fullHD && highSince===null) highSince=t;
       info.streak=highSince===null?0:Math.floor(t-highSince);
       info.best=Math.max(info.best,info.streak);
       if (info.streak>=5) info.passed=true;

@@ -47,21 +47,30 @@ async function inspect(expected) {
       if (adapter?.info?.vendor?.toLowerCase()!=='nvidia'||adapter.isFallbackAdapter||adapter.info.isFallbackAdapter)
         return {error:'Chrome could not confirm an NVIDIA-only graphics path.'};
     }
-    phase='4K HEVC decoding';
-    const contentType='video/mp4; codecs="hvc1.1.6.L153.B0"';
-    const video={contentType,width:3840,height:2160,framerate:24,bitrate:20000000};
+    phase='1080p HEVC decoding';
+    const contentType='video/mp4; codecs="hvc1.1.6.L123.B0"';
+    const video={contentType,width:1920,height:1080,framerate:24,bitrate:8000000};
     if (!MediaSource.isTypeSupported(contentType)) return {error:'HEVC playback is unavailable in this tab.'};
     const caps=await navigator.mediaCapabilities.decodingInfo({type:'media-source',video});
-    if (!caps.supported) return {error:'Chrome declined the 3840 × 2160 HEVC decoding check.'};
+    if (!caps.supported) return {error:'Chrome declined the 1920 × 1080 HEVC decoding check.'};
     phase='hardware PlayReady';
     const access=await navigator.requestMediaKeySystemAccess('com.microsoft.playready.recommendation.3000',
       [{initDataTypes:['cenc'],sessionTypes:['temporary'],videoCapabilities:[{contentType,robustness:'3000'}]}]);
+    // Capability query only. Do not open a persistent session or request a license.
+    const tests=[];
+    for (const [kind,codec] of [['HEVC',contentType],['H.264','video/mp4; codecs="avc1.640028"']]) {
+      try {
+        await navigator.requestMediaKeySystemAccess('com.microsoft.playready.recommendation.3000',
+          [{initDataTypes:['cenc'],sessionTypes:['persistent-license'],persistentState:'required',videoCapabilities:[{contentType:codec,robustness:'3000'}]}]);
+        tests.push(kind+' supported');
+      }catch(e){tests.push(kind+(e.name==='NotSupportedError'?' unsupported':' unknown'));}
+    }
     const keys=await access.createMediaKeys();
     phase='HDCP 2.2';
     const status=await keys.getStatusForPolicy({minHdcpVersion:'2.2'});
     if (status!=='usable') return {error:'HDCP 2.2 status: '+status+'. Check the display connection and try again.'};
     if (location.pathname!==expected) return {error:'The video changed during the check.'};
-    return {ok:true,when:Date.now(),path:expected};
+    return {ok:true,diagnostic:tests.join(', '),when:Date.now(),path:expected};
   } catch {return {error:'Chrome could not confirm '+phase+'. Standard playback is unchanged.'};}
 }
 function arm(expected,check) {
@@ -70,7 +79,7 @@ function arm(expected,check) {
   sessionStorage.removeItem(key);
   if (check) {
     if (!check.ok || check.path!==expected || Date.now()-check.when>30000) return false;
-    sessionStorage.setItem(key,JSON.stringify(check));
+    sessionStorage.setItem(key,JSON.stringify({ok:true,path:expected,when:check.when}));
   }
   return true;
 }
@@ -89,9 +98,9 @@ async function refresh() {
     el('size').textContent=data.observed||s?.current||'Waiting for video';
     el('rows').replaceChildren();
     if (!s) {
-      row('Target','Up to 4K SDR');row('Mode','Standard playback');
+      row('Target','Up to 1080p SDR');row('Mode','Standard playback');
       if (run.hidden) {
-        say('Try adaptive 4K','Check the hardware path first. If it passes, you can request up to 4K on this title.',
+        say('Test Full HD','Check compatibility before requesting 1080p. Chrome reached 720p in our test.',
           'Unofficial trial for Chrome. Disney+ can still limit the stream. Save open work before testing.');
         run.hidden=false;
       }
@@ -101,15 +110,17 @@ async function refresh() {
     row('Player version',s.sdk||'Waiting');
     row('Initial options',s.choices||s.module||'Unknown');
     row('DRM selection','Automatic');
-    row('Quality request',s.preference?'Up to 2160p':'Not applied');
-    row('UHD option',s.selection?'Included':'Unconfirmed');
+    row('Quality request',s.preference?'Up to 1080p':'Not applied');
+    row('FHD option',s.selection?'Included':'Unconfirmed');
     row('Frame callbacks',String(s.frames));
     row('Peak callback size',s.peak||'—');
     row('Playback',data.paused?'Paused':'Playing');
-    row('Longest UHD run',s.best+' seconds');
+    row('Longest FHD run',s.best+' seconds');
     if (s.failure || !s.active) say('Trial stopped',s.failure||'The title changed. Reload to clear the trial.','','warning');
-    else if (s.passed) say('4K frames observed','At least five seconds of moving UHD-width video were presented. The current size can still change.','','success');
-    else say(s.preference?'4K unconfirmed':'Trial loaded',s.stage+'.','Protected video can keep reporting its starting size. For the decoder resolution, open chrome://media-internals and check kResolution on the active Disney+ player.');
+    else if (s.passed) say('1080p frames observed','At least five seconds of moving 1920 × 1080 or larger video were presented. The current size can still change.','','success');
+    else if (data.observed && !data.paused && Number.parseInt(data.observed,10)>=1920 && Number(data.observed.split(' × ')[1])>=1080)
+      say('Player reports Full HD','Confirm the active decoder size in chrome://media-internals.','Check kResolution while the movie is playing.');
+    else say(s.preference?'1080p unconfirmed':'Trial loaded',s.stage+'.','Protected video can keep reporting its starting size. For the decoder resolution, open chrome://media-internals and check kResolution on the active Disney+ player.');
   } catch {stop('The player is reloading or access was lost. Reopen the panel.');}
   finally {reading=false;}
 }
@@ -134,9 +145,9 @@ run.onclick=async()=>{
       run.textContent='Check again';
       return;
     }
-    say('Hardware checks passed','The film will reload once. Reopen this panel while it plays to see the measured frame size.',
-      'Playback can fail even after these checks. Refresh the tab to turn the trial off.');
-    run.textContent='Reload and request 4K SDR';
+    say('Temporary PlayReady passed','Persistent PlayReady · '+check.diagnostic+'.',
+      'Automatic selection reached 720p in testing. Refresh the tab to end the trial.');
+    run.textContent='Reload and request 1080p SDR';
     run.onclick=()=>reload(check);
   } catch {
     say('Check incomplete','No changes applied. Try again with the movie paused.','','warning');
@@ -147,7 +158,7 @@ reset.onclick=()=>reload(null);
 (async()=>{
   [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   if (!tab?.url || !/^https:\/\/www\.disneyplus\.com\/(?:[\w-]+\/)?play\/[\w-]+\/?(?:[?#]|$)/.test(tab.url)) {
-    say('Open a Disney+ movie','Start an included 4K title in Google Chrome, then open this panel from that tab.','No trial is running on this page.');
+    say('Open a Disney+ movie','Start an included HD title in Google Chrome, then open this panel from that tab.','No trial is running on this page.');
     return;
   }
   path=new URL(tab.url).pathname;

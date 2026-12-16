@@ -1,20 +1,22 @@
 # Disney+ · RTX 4090 SDR for Chrome
 
-An experimental extension for Google Chrome on Windows. It asks Disney+ for adaptive playback up to 3840 × 2160 SDR for one title. The service can still serve HD or reject playback. The extension leaves license, content protection and display checks in place. It does not upscale video or affect Prime Video.
+An experimental extension for Google Chrome on Windows. It asks Disney+ for adaptive playback up to 1920 × 1080 SDR for one title. The service can still serve HD or reject playback. The extension leaves license, content protection and display checks in place. It does not upscale video or affect Prime Video.
 
 ## Run one trial
 
 1. Save open work. In Chrome, go to `chrome://extensions`. If you choose to enable Developer mode, use **Load unpacked** and select the **Disney-RTX-Chrome** directory containing `manifest.json`. Keep that directory in place.
-2. Start a movie included with your Disney+ plan that lists 4K UHD. From the Extensions menu select **Disney+ · RTX 4090 SDR for Chrome**.
-3. Choose **Check compatibility**. If it passes, choose **Reload and request 4K SDR** within 30 seconds. Resume the film if needed.
-4. Reopen the extension while the film plays. Watch **Player-reported size** for 60–90 seconds. Protected video can keep reporting its initial size even after a resolution switch. For the decoder result, open `chrome://media-internals` in another tab, select the active Disney+ player and check **kResolution**. Ignore entries marked **kWebMediaPlayerDestroyed**. The extension only reports moving UHD-width frames after five seconds of advancing frame callbacks at least 3840 pixels wide and 1500 high, allowing for cropped widescreen films.
+2. Start a movie included with your Disney+ plan that offers HD. From the Extensions menu select **Disney+ · RTX 4090 SDR for Chrome**.
+3. Choose **Check compatibility**. If it passes, choose **Reload and request 1080p SDR** within 30 seconds. Resume the film if needed.
+4. Reopen the extension while the film plays. Watch **Player-reported size** for 60–90 seconds. Protected video can keep reporting its initial size even after a resolution switch. For the decoder result, open `chrome://media-internals` in another tab, select the active Disney+ player and check **kResolution**. Ignore entries marked **kWebMediaPlayerDestroyed**. The extension counts a Full HD run after five seconds of advancing frame callbacks at least 1920 pixels wide and 1080 high. A cropped widescreen stream can fall below that threshold.
 5. Refresh the tab to return to standard playback. If playback stalls, close that tab and reopen the film. Remove the extension from `chrome://extensions` when finished.
 
 ## What the results mean
 
-**Tested on the RTX 4090 with Disney+ player 26.17.3-quake.** Chrome began with SD and HD options. Version 0.2.3 added Full HD and UHD to the local options but playback of *Revenge of the Sith* reached only 1280 × 720. Requesting PlayReady explicitly in a separate experiment stalled playback before a frame appeared. This build leaves DRM selection on automatic and supports SDR only. The Edge build reached 1920 × 1080 on the same film.
+**Measured on an RTX 4090 with Disney+ player 26.17.3-quake.** Chrome started with SD and HD and omitted HEVC from its format list. Version 0.3.6 requests a Full HD ceiling and retains automatic DRM selection and the original SDR codec choices. The decoder reported 1280 × 720 with H.264 and Widevine. The final run paused repeatedly, so sustained full-screen playback remains unverified. The Edge build reached 1920 × 1080 on the same film.
 
-The compatibility test checks which graphics adapter Chrome reports, HEVC decoding, hardware PlayReady and HDCP 2.2. Passing is a prerequisite only. **Quality request** means the extension changed a player preference. **UHD option** means the player session included UHD as an adaptive choice. Neither establishes that Disney+ sent 4K. If the player layout changes or the check fails, the trial may have no effect.
+**Compatibility check.** The popup checks for NVIDIA graphics, 1080p HEVC decoding, temporary hardware PlayReady and HDCP 2.2. It also queries persistent PlayReady support separately for HEVC and H.264 without creating persistent sessions. These are capability checks. Successful checks do not guarantee that a film will play at the requested resolution.
+
+**Trial results.** The FHD option describes the player's local quality list. The player-reported size and the decoder's resolution show what played. On the test PC, Chrome accepted temporary PlayReady, but rejected the persistent PlayReady checks for both codecs. A separate HEVC experiment reached the hardware PlayReady renderer and then failed with Disney+ error 83. Chromium [identifies the Media Foundation error](https://chromium.googlesource.com/chromium/src/%2B/HEAD/tools/metrics/histograms/enums.xml) `0x8004B8C3` as `MSPR_E_CDM_PERSISTENT_LICENSE_NOT_ALLOWED`. Another test with HEVC and Widevine stalled waiting for a usable video key. The packaged build leaves key system requests and license handling untouched.
 
 This experiment targets the 26.x Disney+ player. It uses SDR because the [original project’s NVIDIA test](https://github.com/ioridev/disney-plus-4khdr-enhanced/blob/main/docs/intel-4k.md) encountered protected output errors with HDR. That test used a different card. A driver or playback failure remains possible.
 

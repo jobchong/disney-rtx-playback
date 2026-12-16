@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Disney+ · RTX 4090 SDR for Chrome",
-  "description": "Try adaptive playback up to 4K for one Disney+ video in Chrome on Windows. Check the output path and the stream size.",
-  "version": "0.2.3",
+  "description": "Try adaptive playback up to 1080p for one Disney+ video in Chrome on Windows. Check the output path and the stream size.",
+  "version": "0.3.6",
   "minimum_chrome_version": "120",
   "permissions": ["activeTab", "scripting"],
   "action": { "default_title": "RTX playback trial", "default_popup": "popup.html" },
