@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Disney+ · RTX 4090 playback trial",
+  "description": "Try adaptive playback up to 4K for one Disney+ video in Windows Edge. Check the output path and the stream size.",
+  "version": "0.2.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting"],
+  "action": { "default_title": "RTX playback trial", "default_popup": "popup.html" },
+  "content_scripts": [{
+    "matches": ["https://www.disneyplus.com/*/play/*", "https://www.disneyplus.com/play/*"],
+    "run_at": "document_start",
+    "world": "MAIN",
+    "js": ["player.js"]
+  }]
+}

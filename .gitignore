@@ -1,0 +1,13 @@
+*.zip
+*.crx
+*.pem
+.env
+.env.*
+__pycache__/
+*.py[cod]
+node_modules/
+_metadata/
+*.log
+*.har
+Thumbs.db
+.DS_Store
